@@ -100,3 +100,40 @@ test('custom pay item codes and CSV layout', () => {
   const csv = toCSV(r);
   assert.equal(csv, 'PayGroup,Key,PayItem,Hours,Dollars,OverrideRate,OverridePremium\r\nBiweekly,101,E01,8,,20,\r\nBiweekly,101,E45,,10,,\r\n');
 });
+
+test('1099: straight-time dollars to contractor item, no OT, misclassification flag', () => {
+  const days = ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'];
+  const data = {
+    staff,
+    timecards: days.map((d) => tc(101, d, 10, 30)), // 50 hrs in one week
+    services: [{ StaffId: 101, ScheduledServiceType: 'Class', Earnings: 40, DateTime: '2026-12-01T18:00:00' }],
+    tips: [{ StaffId: 101, Earnings: 10, SaleDateTime: '2026-12-02T12:00:00' }],
+  };
+  const r = buildImport(data, { ...opts, config: { staffTypes: { 101: '1099' } } });
+  assert.equal(r.rows.length, 1);
+  assert.equal(r.rows[0].PayItem, 'E1099 Comp');
+  assert.equal(r.rows[0].Dollars, 1550); // 50*30 + 40 + 10
+  assert.equal(r.rows[0].Hours, '');
+  assert.ok(!r.rows.some((x) => x.PayItem === 'EOvertime'));
+  assert.ok(r.flags.some((f) => f.level === 'warn' && /misclassification/.test(f.message)));
+});
+
+test('1099 time card with no rate is an error, not silently dropped', () => {
+  const r = buildImport({ staff, timecards: [tc(101, '2026-11-30', 5, 0, { Earnings: 0 })] }, { ...opts, config: { staffTypes: { 101: '1099' } } });
+  assert.equal(r.rows.length, 0);
+  assert.ok(r.flags.some((f) => f.level === 'error' && /no hourly rate/.test(f.message)));
+});
+
+test('exclude: no rows, info flag with totals; W-2 staff unaffected', () => {
+  const data = {
+    staff,
+    timecards: [tc(101, '2026-11-30', 8, 20), tc(102, '2026-11-30', 8, 15)],
+    commissions: [{ StaffId: 101, Earnings: 25, SaleDateTime: '2026-12-01T10:00:00' }],
+  };
+  const r = buildImport(data, { ...opts, config: { staffTypes: { 101: 'exclude' } } });
+  assert.deepEqual(r.rows.map((x) => x.Key), ['102']);
+  const f = r.flags.find((x) => x.staffId === '101');
+  assert.equal(f.level, 'info');
+  assert.match(f.message, /8 hrs and \$25\.00/);
+  assert.equal(f.name, 'Ana Diaz');
+});
