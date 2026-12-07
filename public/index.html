@@ -130,9 +130,20 @@
           <div><label for="cWeek">Workweek starts</label><select id="cWeek"></select></div>
           <div><label for="cOT">Weekly OT after (hours)</label><input id="cOT" type="number" min="1" step="0.5"></div>
         </div>
+        <h2 style="margin-top:20px">Mindbody staff login</h2>
+        <p class="muted" style="margin-top:-8px">A Mindbody staff user with permission to view payroll reports. Mindbody requires it for time cards and other payroll reports. The password is stored encrypted and never shown again.</p>
+        <div class="row">
+          <div><label for="cMbUser">Username</label><input id="cMbUser" autocomplete="off"></div>
+          <div><label for="cMbPass">Password</label><input id="cMbPass" type="password" autocomplete="new-password"></div>
+          <div id="cMbPassState" class="muted" style="padding-bottom:9px"></div>
+        </div>
         <h2 style="margin-top:20px">iSolved pay items</h2>
         <p class="muted" style="margin-top:-8px">Enter <code>E</code> plus the earning code or title from this client's iSolved setup, for example <code>E01</code> or <code>ERegular</code>.</p>
         <div class="row" id="payItemFields"></div>
+        <h2 style="margin-top:20px">Staff types</h2>
+        <p class="muted" style="margin-top:-8px">Everyone is W-2 unless set here. <b>1099</b>: straight time, no overtime, all pay to the 1099 pay item. <b>Exclude</b>: left out of the import (for example, paid outside of PayDay).</p>
+        <div class="actions" style="margin-top:0"><button class="btn secondary" id="loadStaff">Load staff from Mindbody</button><span id="staffMsg" class="muted" style="align-self:center"></span></div>
+        <table style="margin-top:10px"><thead><tr><th>Staff</th><th>Mindbody ID (Time Clock ID)</th><th>Type</th></tr></thead><tbody id="staffBody"></tbody></table>
         <div class="actions">
           <button class="btn" id="saveClient">Save client</button>
           <button class="btn secondary" id="activationBtn">Get Mindbody activation link</button>
@@ -162,9 +173,9 @@ const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Satur
 const PAY_ITEMS = [
   ['regular','Regular hours','ERegular'], ['overtime','Overtime hours','EOvertime'], ['classPay','Class pay','EClass Pay'],
   ['appointmentPay','Appointment / service pay','EService Pay'], ['enrollmentPay','Enrollment pay','EClass Pay'],
-  ['commission','Commission','ECommission'], ['tips','Tips','ETips'],
+  ['commission','Commission','ECommission'], ['tips','Tips','ETips'], ['contractor','1099 contractor pay','E1099 Comp'],
 ];
-let clients = [], lastRun = null;
+let clients = [], lastRun = null, staffTypes = {}, staffList = [];
 
 async function api(path, opts = {}) {
   const res = await fetch('/api/' + path, { method: opts.method || (opts.body ? 'POST' : 'GET'), headers: { 'Content-Type': 'application/json' }, body: opts.body ? JSON.stringify(opts.body) : undefined, credentials: 'same-origin' });
@@ -211,17 +222,45 @@ function editClient(c) {
   $('cId').value = c.id || ''; $('cName').value = c.name || ''; $('cSite').value = c.siteId || '';
   $('cPayGroup').value = c.payGroup || ''; $('cWeek').value = c.workweekStart ?? 0; $('cOT').value = c.otThreshold ?? 40;
   PAY_ITEMS.forEach(([k, , d]) => $('pi_' + k).value = (c.payItems && c.payItems[k]) || d);
+  $('cMbUser').value = c.mbUser || ''; $('cMbPass').value = '';
+  $('cMbPassState').innerHTML = c.hasMbPassword ? 'Password saved. Leave blank to keep it. <button class="btn secondary" id="clearPass" style="padding:3px 8px">Remove</button>' : (c.id ? 'No password saved.' : '');
+  if ($('clearPass')) $('clearPass').onclick = () => saveClient({ clearMbPassword: true });
+  staffTypes = { ...(c.staffTypes || {}) }; staffList = Object.keys(staffTypes).map((id) => ({ id, name: 'Staff ' + id }));
+  $('staffMsg').textContent = ''; $('loadStaff').classList.toggle('hidden', !c.id); renderStaff();
   $('deleteClient').classList.toggle('hidden', !c.id);
   $('activationBtn').classList.toggle('hidden', !c.id || c.siteId === 'demo');
   $('clientForm').scrollIntoView({ behavior: 'smooth' });
 }
 $('newClient').onclick = () => editClient(null);
 $('cancelClient').onclick = () => $('clientForm').classList.add('hidden');
-$('saveClient').onclick = async () => {
+async function saveClient(extra = {}) {
   const body = { id: $('cId').value || undefined, name: $('cName').value, siteId: $('cSite').value, payGroup: $('cPayGroup').value,
-    workweekStart: Number($('cWeek').value), otThreshold: Number($('cOT').value), payItems: Object.fromEntries(PAY_ITEMS.map(([k]) => [k, $('pi_' + k).value])) };
-  try { const { client } = await api('clients', { body }); await loadClients(); editClient(client); msg('clientMsg', 'Saved.', 'ok'); }
-  catch (err) { msg('clientMsg', err.message); }
+    workweekStart: Number($('cWeek').value), otThreshold: Number($('cOT').value), payItems: Object.fromEntries(PAY_ITEMS.map(([k]) => [k, $('pi_' + k).value])),
+    mbUser: $('cMbUser').value, mbPassword: $('cMbPass').value || undefined, staffTypes, ...extra };
+  try {
+    const keepList = staffList;
+    const { client } = await api('clients', { body }); await loadClients(); editClient(client);
+    if (keepList.some((x) => !/^Staff /.test(x.name))) { staffList = keepList; renderStaff(); }
+    msg('clientMsg', 'Saved.', 'ok');
+  } catch (err) { msg('clientMsg', err.message); }
+}
+$('saveClient').onclick = () => saveClient();
+function renderStaff() {
+  $('staffBody').innerHTML = staffList.length ? staffList.map((x) => `<tr><td>${esc(x.name)}</td><td>${esc(x.id)}</td><td><select data-staff="${esc(x.id)}" style="width:auto">${[['w2','W-2'],['1099','1099'],['exclude','Exclude']].map(([v, l]) => `<option value="${v}" ${(staffTypes[x.id] || 'w2') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></td></tr>`).join('')
+    : '<tr><td colspan="3" class="muted">Everyone is W-2. Load staff from Mindbody to set 1099 or excluded staff.</td></tr>';
+  document.querySelectorAll('[data-staff]').forEach((sel) => sel.onchange = () => {
+    if (sel.value === 'w2') delete staffTypes[sel.dataset.staff]; else staffTypes[sel.dataset.staff] = sel.value;
+    $('staffMsg').textContent = 'Unsaved changes. Click Save client.';
+  });
+}
+$('loadStaff').onclick = async () => {
+  $('staffMsg').textContent = 'Loading staff from Mindbody...';
+  try {
+    const { staff } = await api('staff', { body: { clientId: $('cId').value } });
+    const known = new Set(staff.map((x) => x.id));
+    staffList = [...staff, ...Object.keys(staffTypes).filter((id) => !known.has(id)).map((id) => ({ id, name: `Staff ${id} (not in Mindbody list)` }))];
+    renderStaff(); $('staffMsg').textContent = `${staff.length} staff loaded.`;
+  } catch (err) { $('staffMsg').textContent = err.message; }
 };
 $('deleteClient').onclick = async () => {
   const id = $('cId').value; if (!id) return;
@@ -255,10 +294,10 @@ function renderRun(r) {
   const errs = flags.filter((f) => f.level === 'error').length, warns = flags.filter((f) => f.level === 'warn').length;
   $('stats').innerHTML = [
     [employees.length, 'Employees'], [num(totals.regularHours), 'Regular hours'], [num(totals.overtimeHours), 'Overtime hours'],
-    [money(totals.dollars), 'Class pay, commission, tips'], [`${errs} / ${warns}`, 'Errors / warnings'], [r.calls, 'Mindbody API calls'],
+    [money(totals.dollars), "Dollar pay (class, commission, tips, 1099)"], [`${errs} / ${warns}`, 'Errors / warnings'], [r.calls, 'Mindbody API calls'],
   ].map(([v, l]) => `<div class="stat"><div class="v">${esc(v)}</div><div class="l">${l}</div></div>`).join('');
   const order = { error: 0, warn: 1, info: 2 }, label = { error: 'Error', warn: 'Check', info: 'Note' };
-  $('flags').innerHTML = flags.length ? flags.slice().sort((a, b) => order[a.level] - order[b.level]).map((f) => `<div class="flag ${f.level}"><b>${label[f.level]}</b>${esc(f.name)} (${esc(f.staffId)}): ${esc(f.message)}</div>`).join('') : '<div class="msg ok">Nothing to review. The file is ready to import.</div>';
+  $('flags').innerHTML = flags.length ? flags.slice().sort((a, b) => order[a.level] - order[b.level]).map((f) => `<div class="flag ${f.level}"><b>${label[f.level]}</b>${esc(f.name)}${f.staffId ? ` (${esc(f.staffId)})` : ''}: ${esc(f.message)}</div>`).join('') : '<div class="msg ok">Nothing to review. The file is ready to import.</div>';
   let html = '', last = null;
   for (const row of rows) {
     if (row.Key !== last) { html += `<tr class="emp"><td colspan="6">${esc(row._name)}</td></tr>`; last = row.Key; }
