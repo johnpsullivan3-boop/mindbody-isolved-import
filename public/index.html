@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mindbody to iSolved Payroll Import | Three4 Software</title>
+<style>
+  :root { --ink:#16202c; --muted:#5d6b7a; --line:#dde3ea; --bg:#f5f7fa; --card:#fff; --brand:#1f4e79; --brand2:#2e75b6;
+          --err:#b42318; --errbg:#fef3f2; --warn:#9a6700; --warnbg:#fff8e6; --info:#175cd3; --infobg:#eff6ff; --ok:#067647; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:var(--brand); color:#fff; padding:12px 24px; display:flex; align-items:center; gap:16px; }
+  header h1 { font-size:16px; margin:0; font-weight:600; }
+  header .sub { opacity:.75; font-size:12px; }
+  header .right { margin-left:auto; display:flex; gap:12px; align-items:center; font-size:13px; }
+  nav { display:flex; gap:4px; padding:0 24px; background:#fff; border-bottom:1px solid var(--line); }
+  nav button { background:none; border:0; border-bottom:3px solid transparent; padding:12px 14px; font:inherit; color:var(--muted); cursor:pointer; }
+  nav button.active { color:var(--brand); border-color:var(--brand2); font-weight:600; }
+  main { max-width:1100px; margin:24px auto; padding:0 24px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:20px; margin-bottom:16px; }
+  h2 { font-size:15px; margin:0 0 14px; }
+  label { display:block; font-size:12px; color:var(--muted); margin-bottom:4px; font-weight:500; }
+  input, select { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:6px; width:100%; background:#fff; color:var(--ink); }
+  .row { display:grid; gap:14px; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); align-items:end; }
+  button.btn { font:inherit; font-weight:600; padding:9px 16px; border-radius:6px; border:1px solid var(--brand); background:var(--brand); color:#fff; cursor:pointer; }
+  button.btn.secondary { background:#fff; color:var(--brand); }
+  button.btn.danger { background:#fff; color:var(--err); border-color:var(--err); }
+  button.btn:disabled { opacity:.5; cursor:default; }
+  .linkbtn { background:none; border:0; color:#fff; text-decoration:underline; cursor:pointer; font:inherit; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px; margin-bottom:16px; }
+  .stat { background:#fff; border:1px solid var(--line); border-radius:8px; padding:14px; }
+  .stat .v { font-size:22px; font-weight:650; font-variant-numeric:tabular-nums; }
+  .stat .l { font-size:12px; color:var(--muted); }
+  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--line); }
+  th { font-size:12px; color:var(--muted); font-weight:600; background:#fafbfc; }
+  td.n, th.n { text-align:right; }
+  tr.emp td { background:#f3f6f9; font-weight:600; }
+  .flag { padding:8px 12px; border-radius:6px; margin-bottom:6px; font-size:13px; border-left:4px solid; }
+  .flag.error { background:var(--errbg); border-color:var(--err); }
+  .flag.warn { background:var(--warnbg); border-color:var(--warn); }
+  .flag.info { background:var(--infobg); border-color:var(--info); }
+  .flag b { margin-right:6px; }
+  .msg { padding:10px 12px; border-radius:6px; margin-bottom:12px; }
+  .msg.error { background:var(--errbg); color:var(--err); }
+  .msg.ok { background:#ecfdf3; color:var(--ok); }
+  .msg.info { background:var(--infobg); color:var(--info); }
+  .muted { color:var(--muted); }
+  .hidden { display:none !important; }
+  .login { max-width:360px; margin:80px auto; }
+  .actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:16px; }
+  .pill { display:inline-block; font-size:11px; padding:2px 8px; border-radius:999px; background:#eef2f6; color:var(--muted); }
+  code { background:#f0f3f6; padding:1px 5px; border-radius:4px; font-size:12px; }
+</style>
+</head>
+<body>
+
+<div id="loginView" class="hidden">
+  <div class="card login">
+    <h2>Mindbody to iSolved Payroll Import</h2>
+    <p class="muted" style="margin-top:-6px">Three4 Software</p>
+    <div id="loginMsg"></div>
+    <form id="loginForm">
+      <label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
+      <div style="height:10px"></div>
+      <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
+      <div class="actions"><button class="btn" type="submit">Sign in</button></div>
+    </form>
+  </div>
+</div>
+
+<div id="appView" class="hidden">
+  <header>
+    <div><h1>Mindbody to iSolved Payroll Import</h1><div class="sub">Three4 Software</div></div>
+    <div class="right"><span id="who"></span><button class="linkbtn" id="logout">Sign out</button></div>
+  </header>
+  <nav>
+    <button data-tab="run" class="active">Run payroll</button>
+    <button data-tab="clients">Clients</button>
+    <button data-tab="history">History</button>
+  </nav>
+  <main>
+    <div id="setupMsg" class="msg info hidden">The Mindbody API key isn't set up yet. Clients with Site ID <code>demo</code> use sample data, so you can try the full flow now.</div>
+
+    <!-- RUN -->
+    <section id="tab-run">
+      <div class="card">
+        <h2>Pull payroll from Mindbody</h2>
+        <div class="row">
+          <div><label for="runClient">Client</label><select id="runClient"></select></div>
+          <div><label for="runStart">Pay period start</label><input id="runStart" type="date"></div>
+          <div><label for="runEnd">Pay period end</label><input id="runEnd" type="date"></div>
+          <div><button class="btn" id="runBtn">Pull and build import</button></div>
+        </div>
+        <div id="runMsg" style="margin-top:12px"></div>
+      </div>
+
+      <div id="results" class="hidden">
+        <div class="stats" id="stats"></div>
+        <div class="card" id="flagsCard">
+          <h2>Review before importing</h2>
+          <div id="flags"></div>
+        </div>
+        <div class="card">
+          <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
+            <h2 style="margin:0">iSolved Timecard Import 1</h2>
+            <span class="pill">Key = Time Clock ID</span>
+            <button class="btn" id="downloadBtn" style="margin-left:auto">Download CSV</button>
+          </div>
+          <p class="muted" style="margin-top:0">In iSolved, open Timecard Import, set the key to <b>Time Clock ID</b> and implied decimals to <b>None</b>, then load this file.</p>
+          <table><thead><tr><th>Employee</th><th>Key</th><th>Pay item</th><th class="n">Hours</th><th class="n">Dollars</th><th class="n">Override rate</th></tr></thead><tbody id="rowsBody"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- CLIENTS -->
+    <section id="tab-clients" class="hidden">
+      <div class="card">
+        <div style="display:flex;align-items:center;margin-bottom:12px"><h2 style="margin:0">Clients</h2><button class="btn secondary" id="newClient" style="margin-left:auto">Add client</button></div>
+        <table><thead><tr><th>Client</th><th>Mindbody Site ID</th><th>Pay group</th><th>Workweek starts</th><th></th></tr></thead><tbody id="clientsBody"></tbody></table>
+      </div>
+      <div class="card hidden" id="clientForm">
+        <h2 id="clientFormTitle">Add client</h2>
+        <div id="clientMsg"></div>
+        <input type="hidden" id="cId">
+        <div class="row">
+          <div><label for="cName">Client name</label><input id="cName"></div>
+          <div><label for="cSite">Mindbody Site ID</label><input id="cSite" placeholder="e.g. 123456 or demo"></div>
+          <div><label for="cPayGroup">iSolved pay group (optional)</label><input id="cPayGroup"></div>
+          <div><label for="cWeek">Workweek starts</label><select id="cWeek"></select></div>
+          <div><label for="cOT">Weekly OT after (hours)</label><input id="cOT" type="number" min="1" step="0.5"></div>
+        </div>
+        <h2 style="margin-top:20px">iSolved pay items</h2>
+        <p class="muted" style="margin-top:-8px">Enter <code>E</code> plus the earning code or title from this client's iSolved setup, for example <code>E01</code> or <code>ERegular</code>.</p>
+        <div class="row" id="payItemFields"></div>
+        <div class="actions">
+          <button class="btn" id="saveClient">Save client</button>
+          <button class="btn secondary" id="activationBtn">Get Mindbody activation link</button>
+          <button class="btn danger" id="deleteClient">Delete</button>
+          <button class="btn secondary" id="cancelClient">Cancel</button>
+        </div>
+        <div id="activationOut" style="margin-top:12px"></div>
+      </div>
+    </section>
+
+    <!-- HISTORY -->
+    <section id="tab-history" class="hidden">
+      <div class="card">
+        <h2>Recent runs</h2>
+        <table><thead><tr><th>When</th><th>User</th><th>Client</th><th>Period</th><th class="n">Rows</th><th class="n">Reg hrs</th><th class="n">OT hrs</th><th class="n">Dollars</th><th class="n">API calls</th></tr></thead><tbody id="historyBody"></tbody></table>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const money = (n) => '$' + Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const num = (n, d = 2) => n === '' || n == null ? '' : Number(n).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
+const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const PAY_ITEMS = [
+  ['regular','Regular hours','ERegular'], ['overtime','Overtime hours','EOvertime'], ['classPay','Class pay','EClass Pay'],
+  ['appointmentPay','Appointment / service pay','EService Pay'], ['enrollmentPay','Enrollment pay','EClass Pay'],
+  ['commission','Commission','ECommission'], ['tips','Tips','ETips'],
+];
+let clients = [], lastRun = null;
+
+async function api(path, opts = {}) {
+  const res = await fetch('/api/' + path, { method: opts.method || (opts.body ? 'POST' : 'GET'), headers: { 'Content-Type': 'application/json' }, body: opts.body ? JSON.stringify(opts.body) : undefined, credentials: 'same-origin' });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && path !== 'login') { show('login'); throw new Error('Signed out'); }
+  if (!res.ok) throw new Error(data.error || 'Request failed');
+  return data;
+}
+function msg(el, text, kind = 'error') { $(el).innerHTML = text ? `<div class="msg ${kind}">${esc(text)}</div>` : ''; }
+function show(view) { $('loginView').classList.toggle('hidden', view !== 'login'); $('appView').classList.toggle('hidden', view !== 'app'); }
+
+// ---- auth ----
+$('loginForm').onsubmit = async (e) => {
+  e.preventDefault(); msg('loginMsg', '');
+  try { await api('login', { body: { email: $('email').value, password: $('password').value } }); await boot(); }
+  catch (err) { msg('loginMsg', err.message); }
+};
+$('logout').onclick = async () => { await api('logout', { body: {} }).catch(() => {}); show('login'); };
+
+// ---- tabs ----
+document.querySelectorAll('nav button').forEach((b) => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('active', x === b));
+  ['run','clients','history'].forEach((t) => $('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab));
+  if (b.dataset.tab === 'history') loadHistory();
+});
+
+// ---- clients ----
+$('cWeek').innerHTML = DAYS.map((d, i) => `<option value="${i}">${d}</option>`).join('');
+$('payItemFields').innerHTML = PAY_ITEMS.map(([k, l]) => `<div><label for="pi_${k}">${l}</label><input id="pi_${k}"></div>`).join('');
+
+async function loadClients() {
+  clients = (await api('clients')).clients;
+  $('clientsBody').innerHTML = clients.length ? clients.map((c) => `<tr><td>${esc(c.name)}</td><td>${esc(c.siteId)}</td><td>${esc(c.payGroup) || '<span class="muted">default</span>'}</td><td>${DAYS[c.workweekStart]}</td><td style="text-align:right"><button class="btn secondary" data-edit="${esc(c.id)}">Edit</button></td></tr>`).join('')
+    : '<tr><td colspan="5" class="muted">No clients yet. Add one, or use Site ID <code>demo</code> to try it with sample data.</td></tr>';
+  document.querySelectorAll('[data-edit]').forEach((b) => b.onclick = () => editClient(clients.find((c) => c.id === b.dataset.edit)));
+  const sel = $('runClient'), cur = sel.value;
+  sel.innerHTML = clients.length ? clients.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('') : '<option value="">Add a client first</option>';
+  if (cur) sel.value = cur;
+}
+function editClient(c) {
+  c = c || {};
+  $('clientForm').classList.remove('hidden'); msg('clientMsg', ''); $('activationOut').innerHTML = '';
+  $('clientFormTitle').textContent = c.id ? 'Edit client' : 'Add client';
+  $('cId').value = c.id || ''; $('cName').value = c.name || ''; $('cSite').value = c.siteId || '';
+  $('cPayGroup').value = c.payGroup || ''; $('cWeek').value = c.workweekStart ?? 0; $('cOT').value = c.otThreshold ?? 40;
+  PAY_ITEMS.forEach(([k, , d]) => $('pi_' + k).value = (c.payItems && c.payItems[k]) || d);
+  $('deleteClient').classList.toggle('hidden', !c.id);
+  $('activationBtn').classList.toggle('hidden', !c.id || c.siteId === 'demo');
+  $('clientForm').scrollIntoView({ behavior: 'smooth' });
+}
+$('newClient').onclick = () => editClient(null);
+$('cancelClient').onclick = () => $('clientForm').classList.add('hidden');
+$('saveClient').onclick = async () => {
+  const body = { id: $('cId').value || undefined, name: $('cName').value, siteId: $('cSite').value, payGroup: $('cPayGroup').value,
+    workweekStart: Number($('cWeek').value), otThreshold: Number($('cOT').value), payItems: Object.fromEntries(PAY_ITEMS.map(([k]) => [k, $('pi_' + k).value])) };
+  try { const { client } = await api('clients', { body }); await loadClients(); editClient(client); msg('clientMsg', 'Saved.', 'ok'); }
+  catch (err) { msg('clientMsg', err.message); }
+};
+$('deleteClient').onclick = async () => {
+  const id = $('cId').value; if (!id) return;
+  if (!confirm('Delete this client setup? Payroll already imported into iSolved is not affected.')) return;
+  await api('clients/' + encodeURIComponent(id), { method: 'DELETE' }); $('clientForm').classList.add('hidden'); loadClients();
+};
+$('activationBtn').onclick = async () => {
+  $('activationOut').innerHTML = '<span class="muted">Requesting activation link...</span>';
+  try {
+    const r = await api('activation', { body: { clientId: $('cId').value } });
+    $('activationOut').innerHTML = `<div class="msg info">Send this to the studio owner. They sign in to Mindbody with the <b>owner</b> account and approve access.<br>Link: <a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.link)}</a><br>Code: <code>${esc(r.code)}</code></div>`;
+  } catch (err) { $('activationOut').innerHTML = `<div class="msg error">${esc(err.message)}</div>`; }
+};
+
+// ---- run ----
+function defaultPeriod() {
+  const d = new Date(); const end = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1); const start = new Date(end); start.setDate(end.getDate() - 13);
+  const f = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+  $('runStart').value = f(start); $('runEnd').value = f(end);
+}
+$('runBtn').onclick = async () => {
+  msg('runMsg', ''); $('results').classList.add('hidden');
+  if (!$('runClient').value) return msg('runMsg', 'Add a client first.');
+  $('runBtn').disabled = true; $('runBtn').textContent = 'Pulling from Mindbody...';
+  try { lastRun = await api('run', { body: { clientId: $('runClient').value, periodStart: $('runStart').value, periodEnd: $('runEnd').value } }); renderRun(lastRun); }
+  catch (err) { msg('runMsg', err.message); }
+  finally { $('runBtn').disabled = false; $('runBtn').textContent = 'Pull and build import'; }
+};
+function renderRun(r) {
+  const { rows, employees, flags, totals } = r.result;
+  const errs = flags.filter((f) => f.level === 'error').length, warns = flags.filter((f) => f.level === 'warn').length;
+  $('stats').innerHTML = [
+    [employees.length, 'Employees'], [num(totals.regularHours), 'Regular hours'], [num(totals.overtimeHours), 'Overtime hours'],
+    [money(totals.dollars), 'Class pay, commission, tips'], [`${errs} / ${warns}`, 'Errors / warnings'], [r.calls, 'Mindbody API calls'],
+  ].map(([v, l]) => `<div class="stat"><div class="v">${esc(v)}</div><div class="l">${l}</div></div>`).join('');
+  const order = { error: 0, warn: 1, info: 2 }, label = { error: 'Error', warn: 'Check', info: 'Note' };
+  $('flags').innerHTML = flags.length ? flags.slice().sort((a, b) => order[a.level] - order[b.level]).map((f) => `<div class="flag ${f.level}"><b>${label[f.level]}</b>${esc(f.name)} (${esc(f.staffId)}): ${esc(f.message)}</div>`).join('') : '<div class="msg ok">Nothing to review. The file is ready to import.</div>';
+  let html = '', last = null;
+  for (const row of rows) {
+    if (row.Key !== last) { html += `<tr class="emp"><td colspan="6">${esc(row._name)}</td></tr>`; last = row.Key; }
+    html += `<tr><td></td><td>${esc(row.Key)}</td><td>${esc(row.PayItem)}</td><td class="n">${num(row.Hours)}</td><td class="n">${row.Dollars === '' ? '' : money(row.Dollars)}</td><td class="n">${num(row.OverrideRate, 4)}</td></tr>`;
+  }
+  $('rowsBody').innerHTML = html || '<tr><td colspan="6" class="muted">No payroll activity in Mindbody for this period.</td></tr>';
+  $('downloadBtn').disabled = !rows.length;
+  $('results').classList.remove('hidden');
+}
+$('downloadBtn').onclick = () => {
+  if (!lastRun) return;
+  const url = URL.createObjectURL(new Blob([lastRun.csv], { type: 'text/csv' }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: lastRun.fileName }); a.click(); URL.revokeObjectURL(url);
+};
+
+// ---- history ----
+async function loadHistory() {
+  const { runs } = await api('runs');
+  $('historyBody').innerHTML = runs.length ? runs.filter(Boolean).map((r, i) => `<tr><td>${esc(new Date((r.at || '') || Date.now()).toLocaleString())}</td><td>${esc(r.user)}</td><td>${esc(r.client)}</td><td>${esc(r.periodStart)} to ${esc(r.periodEnd)}</td><td class="n">${r.rows}</td><td class="n">${num(r.totals?.regularHours)}</td><td class="n">${num(r.totals?.overtimeHours)}</td><td class="n">${money(r.totals?.dollars)}</td><td class="n">${r.calls}</td></tr>`).join('') : '<tr><td colspan="9" class="muted">No runs yet.</td></tr>';
+}
+
+async function boot() {
+  try {
+    const me = await api('me');
+    $('who').textContent = me.email; $('setupMsg').classList.toggle('hidden', me.mindbodyConfigured);
+    show('app'); defaultPeriod(); await loadClients();
+  } catch { show('login'); }
+}
+boot();
+</script>
+</body>
+</html>

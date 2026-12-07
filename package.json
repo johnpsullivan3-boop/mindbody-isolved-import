@@ -1,0 +1,13 @@
+{
+  "name": "mindbody-isolved-import",
+  "private": true,
+  "type": "module",
+  "description": "Three4 Software: Mindbody payroll to iSolved Timecard Import",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "hash-password": "node -e \"import('./lib/auth.mjs').then(m=>console.log(m.hashPassword(process.argv[1])))\""
+  },
+  "dependencies": {
+    "@netlify/blobs": "^8.1.0"
+  }
+}
